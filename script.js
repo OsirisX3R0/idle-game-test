@@ -185,12 +185,12 @@ const convertSeconds = (seconds) => {
 };
 
 const calculateOffline = () => {
-  const backTime = new Date();
+  const backTime = Date.now();
   const leftTime = localStorage.getItem("leftTime")
-    ? new Date(localStorage.getItem("leftTime"))
+    ? +localStorage.getItem("leftTime")
     : null;
 
-  if (leftTime && leftTime > 1000) {
+  if (!sessionStorage.getItem("active") && leftTime) {
     const secondsGone = Math.round((backTime - leftTime) / 1000);
 
     const accruedOffline = eggsPerSecond * secondsGone;
@@ -223,10 +223,11 @@ eggEl.addEventListener("click", () => addEggs(eggsPerClick));
 window.addEventListener("load", () => {
   renderBuildings();
   calculateOffline();
+  sessionStorage.setItem("active", "true");
 });
 
 window.addEventListener("beforeunload", () =>
-  localStorage.setItem("leftTime", new Date())
+  localStorage.setItem("leftTime", Date.now())
 );
 
 // Backup for actual page unload
