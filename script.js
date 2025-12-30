@@ -17,24 +17,69 @@ const buildingMultiplier = 1.15;
  * @property {Boolean} unlocked Whether or not the building has been unlocked
  */
 
+/**
+ * Updates buildings
+ * @param {String} key
+ * @param {Building} update
+ */
+const updateBuildings = (key, update) => {
+  const currentBuilding = buildings.get(key);
+  const updatedBuilding = { ...currentBuilding, ...update };
+  buildings.set(key, updatedBuilding);
+  localStorage.setItem(
+    "buildings",
+    JSON.stringify(Object.fromEntries(buildings))
+  );
+};
+
 /** @type {Map<string, Building>} */
-const buildings = new Map(
-  Object.entries({
-    Chicken: { baseCost: 10, baseEps: 0.1, unlocked: true },
-    Farmer: { baseCost: 100, baseEps: 1, unlocked: false },
-    "Hen House": { baseCost: 1500, baseEps: 8, unlocked: false },
-  })
-);
+let buildings = localStorage.getItem("buildings")
+  ? new Map(Object.entries(JSON.parse(localStorage.getItem("buildings"))))
+  : null;
+if (!buildings) {
+  buildings = new Map(
+    Object.entries({
+      Chicken: { baseCost: 10, baseEps: 0.1, unlocked: true },
+      Farmer: { baseCost: 100, baseEps: 1, unlocked: false },
+      "Hen House": { baseCost: 1500, baseEps: 8, unlocked: false },
+    })
+  );
+
+  localStorage.setItem(
+    "buildings",
+    JSON.stringify(Object.fromEntries(buildings))
+  );
+}
+
+const updateBuildingsOwned = (key, update) => {
+  buildingsOwned.set(key, update);
+  localStorage.setItem(
+    "buildingsOwned",
+    JSON.stringify(Object.fromEntries(buildingsOwned))
+  );
+};
+
 /** @type {Map<string, number>} */
-let buildingsOwned = new Map(
-  Object.entries(
-    JSON.parse(localStorage.getItem("buildingsOwned")) || {
-      Chicken: 0,
-      Farmer: 0,
-      "Hen House": 0,
-    }
-  )
-);
+let buildingsOwned = localStorage.getItem("buildingsOwned")
+  ? new Map(Object.entries(JSON.parse(localStorage.getItem("buildingsOwned"))))
+  : null;
+
+if (!buildingsOwned) {
+  buildingsOwned = new Map(
+    Object.entries(
+      JSON.parse(localStorage.getItem("buildingsOwned")) || {
+        Chicken: 0,
+        Farmer: 0,
+        "Hen House": 0,
+      }
+    )
+  );
+
+  localStorage.setItem(
+    "buildingsOwned",
+    JSON.stringify(Object.fromEntries(buildingsOwned))
+  );
+}
 
 /**
  * Calculates the cost of the next building (`n`) from the amount owned (`o`), using the multiplier (`m`) and base cost (`b`)
@@ -90,11 +135,11 @@ const subtractEps = (amt) => updateEps(eggsPerSecond - amt);
 /** Render the building selections */
 const renderBuildings = () => {
   buildingsEl.replaceChildren();
-  for (const [buildingName, building] of buildings) {
-    const owned = buildingsOwned.get(buildingName);
+  for (const [buildingName, building] of buildings.entries()) {
+    const owned = buildingsOwned.get(buildingName) || 0;
     const bldg = { ...building };
     bldg.unlocked = building.unlocked || eggs > building.baseCost;
-    buildings.set(buildingName, bldg);
+    updateBuildings(buildingName, bldg);
     const bldgEl = document.createElement("button");
     bldgEl.classList.add("building");
     const nameEl = document.createElement("div");
@@ -108,7 +153,7 @@ const renderBuildings = () => {
 
     bldgEl.addEventListener("click", () => {
       if (costOfNext <= eggs) {
-        buildingsOwned.set(buildingName, owned + 1);
+        updateBuildingsOwned(buildingName, owned + 1);
         addEps(building.baseEps);
         subtractEggs(costOfNext);
         renderBuildings();
@@ -145,7 +190,7 @@ const calculateOffline = () => {
     ? new Date(localStorage.getItem("leftTime"))
     : null;
 
-  if (leftTime) {
+  if (leftTime && leftTime > 1000) {
     const secondsGone = Math.round((backTime - leftTime) / 1000);
 
     const accruedOffline = eggsPerSecond * secondsGone;
@@ -159,24 +204,33 @@ const calculateOffline = () => {
   }
 };
 
-renderBuildings();
-calculateOffline();
+// renderBuildings();
+// calculateOffline();
 
 eggEl.addEventListener("click", () => addEggs(eggsPerClick));
 
 // setInterval(() => addEggs(eggsPerSecond), 1000);
 
-document.addEventListener("visibilitychange", () => {
-  if (document.visibilityState === "hidden") {
-    localStorage.setItem("leftTime", new Date());
-    alert(new Date());
-  } else {
-    localStorage.removeItem("leftTime");
-  }
+// document.addEventListener("visibilitychange", () => {
+//   if (document.visibilityState === "hidden") {
+//     localStorage.setItem("leftTime", new Date());
+//     alert(new Date());
+//   } else {
+//     localStorage.removeItem("leftTime");
+//   }
+// });
+
+window.addEventListener("load", () => {
+  renderBuildings();
+  calculateOffline();
 });
 
+window.addEventListener("beforeunload", () =>
+  localStorage.setItem("leftTime", new Date())
+);
+
 // Backup for actual page unload
-window.addEventListener("pagehide", () => {
-  localStorage.setItem("leftTime", new Date());
-  alert(new Date());
-});
+// window.addEventListener("pagehide", () => {
+//   localStorage.setItem("leftTime", new Date());
+//   alert(new Date());
+// });
